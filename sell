@@ -1,0 +1,2299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador de Gastos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        
+        body {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(12px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        .animate-slide-in { animation: slideIn 0.25s ease-out; }
+        .animate-slide-in-right { animation: slideInRight 0.25s ease-out; }
+        .animate-pulse-once { animation: pulse 0.4s ease-in-out; }
+        .animate-fade-in { animation: fadeIn 0.25s ease-out; }
+        .badge-glow { 
+            background: linear-gradient(90deg, #fef3c7, #fde68a, #fef3c7);
+            background-size: 200% 100%;
+            animation: shimmer 3s ease-in-out infinite;
+        }
+        .progress-bar { transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s; }
+        
+        /* Fondo suave */
+        .gradient-bg {
+            background: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 50%, #f0f4f8 100%);
+            min-height: 100vh;
+        }
+        
+        /* Modo oscuro */
+        body.dark-mode {
+            background: #0f172a !important;
+            color: #e2e8f0;
+        }
+        body.dark-mode .bg-white { background-color: #1e293b !important; color: #e2e8f0; }
+        body.dark-mode .text-gray-800 { color: #f1f5f9 !important; }
+        body.dark-mode .text-gray-600 { color: #94a3b8 !important; }
+        body.dark-mode .text-gray-500 { color: #64748b !important; }
+        body.dark-mode .border-gray-300 { border-color: #334155 !important; }
+        body.dark-mode input, body.dark-mode select { 
+            background-color: #0f172a !important; 
+            color: #e2e8f0 !important; 
+            border-color: #334155 !important; 
+        }
+        body.dark-mode .bg-gray-50 { background-color: #1e293b !important; }
+        body.dark-mode .gradient-bg { background: #0f172a; }
+        body.dark-mode .total-card { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); }
+        body.dark-mode .card { background: #1e293b; border: 1px solid #334155; }
+        body.dark-mode #detailModal > div { background: #1e293b; }
+        body.dark-mode #detailModal h3 { color: #e2e8f0; }
+        body.dark-mode #detailModal .bg-gray-50 { background: #0f172a; }
+        body.dark-mode #detailModal .bg-gray-100 { background: #334155; }
+        body.dark-mode #detailModal .text-gray-800 { color: #e2e8f0; }
+        body.dark-mode #detailModal .text-gray-600 { color: #94a3b8; }
+        body.dark-mode #detailModal .text-gray-500 { color: #64748b; }
+        body.dark-mode #detailModal .text-gray-400 { color: #64748b; }
+        body.dark-mode #detailModal .border-gray-100 { border-color: #334155; }
+        
+        /* Filtros de tiempo */
+        .time-filter {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            transition: all 0.2s ease;
+        }
+        .time-filter:hover {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+        }
+        .time-filter-active { 
+            background: #3b82f6 !important;
+            border-color: #3b82f6 !important;
+            color: white !important;
+            font-weight: 600;
+        }
+        
+        /* Tarjetas */
+        .card { 
+            transition: all 0.2s ease;
+            background: white;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .card:hover { 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+        
+        /* Tarjetas de totales */
+        .total-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            transition: all 0.2s ease;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .total-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        
+        /* Contenedor de cantidad con texto responsive */
+        .amount-display {
+            font-size: clamp(0.875rem, 2.5vw, 1.25rem);
+            line-height: 1.3;
+            word-break: break-word;
+            overflow-wrap: break-word;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        
+        .amount-display-large {
+            font-size: clamp(1.125rem, 3vw, 1.5rem);
+            line-height: 1.3;
+            word-break: break-word;
+            overflow-wrap: break-word;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        
+        /* Grid de totales responsive */
+        .totals-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 0.75rem;
+        }
+        
+        @media (min-width: 768px) {
+            .totals-grid {
+                grid-template-columns: repeat(7, 1fr);
+            }
+        }
+        
+        @media (max-width: 1200px) {
+            .totals-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .totals-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        /* Secciones colapsables */
+        .collapsible-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.25s ease-out;
+        }
+        .collapsible-content.open {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        
+        /* Botón toggle */
+        .toggle-btn {
+            transition: transform 0.2s ease;
+            color: #64748b;
+        }
+        .toggle-btn.open {
+            transform: rotate(180deg);
+        }
+        
+        /* Scroll personalizado */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* Items de gastos */
+        .expense-item {
+            transition: all 0.15s ease;
+            background: #fafafa;
+            border: 1px solid transparent;
+        }
+        .expense-item:hover {
+            background: #f0f9ff;
+            border-color: #bae6fd;
+        }
+        
+        /* Categorías */
+        .category-item {
+            transition: all 0.15s ease;
+            border: 1px solid #f1f5f9;
+        }
+        .category-item:hover {
+            background: #f8fafc;
+            border-color: #e2e8f0;
+        }
+        
+        /* Indicador de conexión */
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+            padding: 0.25rem 0.625rem;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            letter-spacing: 0.01em;
+        }
+        .connection-status.online {
+            background: #dcfce7;
+            color: #166534;
+        }
+        .connection-status.offline {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        .connection-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+        .connection-dot.online { background: #22c55e; }
+        .connection-dot.offline { background: #ef4444; }
+        
+        /* Inputs mejorados */
+        input, select {
+            font-size: 0.875rem;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        
+        /* Botones */
+        button {
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg">
+    
+    <div id="app" class="p-4 max-w-7xl mx-auto"></div>
+
+    <script>
+        // ========== CONFIGURACIÓN SUPABASE ==========
+        const SUPABASE_CONFIG = {
+            url: 'https://zdbpzndvuqtfemkfjman.supabase.co',
+            anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkYnB6bmR2dXF0ZmVta2ZqbWFuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY1MDI2MTEsImV4cCI6MjA4MjA3ODYxMX0.2Wb2mhplCe0DQtLOM3jNDVTUFyz1qAiFOag1loP2e8g',
+            initialized: false
+        };
+
+        let supabaseClient = null;
+        let currentUser = null;
+        let isOnline = false;
+        let syncQueue = [];
+
+        // ========== ESTADO DE LA APLICACIÓN ==========
+        let state = {
+            expenses: [],
+            savingsWithdrawals: [],
+            savingsDeposits: [],
+            debtors: [],
+            loans: [],
+            monthlyIncome: '',
+            creditCardIncome: '',
+            owedMoney: '',
+            projectionMonths: '',
+            monthlySavingsPlan: '',
+            description: '',
+            amount: '',
+            category: '🍎 Alimentación',
+            date: new Date().toISOString().split('T')[0],
+            withdrawalDescription: '',
+            withdrawalAmount: '',
+            depositDescription: '',
+            depositAmount: '',
+            debtorName: '',
+            debtorAmount: '',
+            loanName: '',
+            loanAmount: '',
+            loanMonths: '',
+            loanPaid: '',
+            loanStartDate: '',
+            editingExpenseId: null,
+            darkMode: false,
+            timeFilter: 'month',
+            badges: [],
+            lastMonthSavings: 0,
+            showSavingsSection: false,
+            showDebtorsSection: false,
+            showProjectionsSection: false,
+            showLoansSection: false,
+            userId: null,
+            lastSync: null
+        };
+
+        const categories = [
+            { name: '🍎 Alimentación', displayName: 'Alimentación', type: 'esencial', icon: '🍎' },
+            { name: '🚗 Transporte', displayName: 'Transporte', type: 'esencial', icon: '🚗' },
+            { name: '🏠 Vivienda', displayName: 'Vivienda', type: 'esencial', icon: '🏠' },
+            { name: '💊 Salud', displayName: 'Salud', type: 'esencial', icon: '💊' },
+            { name: '📚 Educación', displayName: 'Educación', type: 'esencial', icon: '📚' },
+            { name: '🎮 Entretenimiento', displayName: 'Entretenimiento', type: 'salida', icon: '🎮' },
+            { name: '🍕 Restaurantes', displayName: 'Restaurantes', type: 'salida', icon: '🍕' },
+            { name: '🛍️ Compras', displayName: 'Compras', type: 'salida', icon: '🛍️' },
+            { name: '✈️ Viajes', displayName: 'Viajes', type: 'salida', icon: '✈️' },
+            { name: '💰 Ahorro', displayName: 'Ahorro', type: 'ahorro', icon: '💰' },
+            { name: '📈 Inversiones', displayName: 'Inversiones', type: 'ahorro', icon: '📈' },
+            { name: '💸 Bizum', displayName: 'Bizum', type: 'bizum', icon: '💸' },
+            { name: '🔄 Suscripciones', displayName: 'Suscripciones', type: 'suscripcion', icon: '🔄' },
+            { name: '📦 Otros Gastos', displayName: 'Otros Gastos', type: 'otros', icon: '📦' },
+            { name: '🔧 Varios', displayName: 'Varios', type: 'otros', icon: '🔧' }
+        ];
+
+        const categoryColors = {
+            '🍎 Alimentación': 'bg-green-100 text-green-800',
+            '🚗 Transporte': 'bg-blue-100 text-blue-800',
+            '🏠 Vivienda': 'bg-purple-100 text-purple-800',
+            '🎮 Entretenimiento': 'bg-pink-100 text-pink-800',
+            '💊 Salud': 'bg-red-100 text-red-800',
+            '📚 Educación': 'bg-yellow-100 text-yellow-800',
+            '🍕 Restaurantes': 'bg-orange-100 text-orange-800',
+            '🛍️ Compras': 'bg-fuchsia-100 text-fuchsia-800',
+            '✈️ Viajes': 'bg-cyan-100 text-cyan-800',
+            '💰 Ahorro': 'bg-emerald-100 text-emerald-800',
+            '📈 Inversiones': 'bg-teal-100 text-teal-800',
+            '💸 Bizum': 'bg-indigo-100 text-indigo-800',
+            '🔄 Suscripciones': 'bg-violet-100 text-violet-800',
+            '📦 Otros Gastos': 'bg-gray-100 text-gray-800',
+            '🔧 Varios': 'bg-slate-100 text-slate-800'
+        };
+
+        const badgeDefinitions = [
+            { id: 'first_saving', name: 'Primer Ahorro', icon: '🌱', condition: () => getTotalByType().ahorro > 0 },
+            { id: 'save_100', name: 'Ahorrador Novato', icon: '💵', condition: () => getTotalByType().ahorro >= 100 },
+            { id: 'save_500', name: 'Ahorrador Experto', icon: '💎', condition: () => getTotalByType().ahorro >= 500 },
+            { id: 'save_1000', name: 'Maestro del Ahorro', icon: '👑', condition: () => getTotalByType().ahorro >= 1000 },
+            { id: 'positive_balance', name: 'Balance Positivo', icon: '✅', condition: () => (getTotalIncome() - getTotalMonth() - getTotalMonthlyLoanPayments()) > 0 },
+            { id: 'no_luxury_3days', name: '3 Días Sin Caprichos', icon: '🎯', condition: () => checkNoDaysNoLuxury(3) },
+            { id: 'month_complete', name: 'Mes Completado', icon: '📅', condition: () => state.expenses.length >= 10 }
+        ];
+
+        // ========== FUNCIONES DE FORMATO ==========
+        function formatEuro(amount) {
+            const num = parseFloat(amount).toFixed(2);
+            const parts = num.split('.');
+            const integerPart = parts[0];
+            const decimalPart = parts[1];
+            const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return formattedInteger + ',' + decimalPart + '€';
+        }
+
+        // Formato compacto para números muy grandes
+        function formatEuroCompact(amount) {
+            const num = Math.abs(parseFloat(amount));
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M€';
+            } else if (num >= 10000) {
+                return (num / 1000).toFixed(1) + 'K€';
+            }
+            return formatEuro(amount);
+        }
+
+        // ========== FUNCIONES DE SUPABASE ==========
+        async function initSupabase(url, anonKey) {
+            if (!url || !anonKey) {
+                console.log('Supabase no configurado - usando localStorage');
+                return false;
+            }
+            
+            try {
+                // Cargar Supabase JS desde CDN
+                if (!window.supabase) {
+                    await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+                }
+                
+                supabaseClient = window.supabase.createClient(url, anonKey);
+                SUPABASE_CONFIG.url = url;
+                SUPABASE_CONFIG.anonKey = anonKey;
+                SUPABASE_CONFIG.initialized = true;
+                isOnline = true;
+                
+                // Escuchar cambios de autenticación
+                supabaseClient.auth.onAuthStateChange((event, session) => {
+                    if (session) {
+                        currentUser = session.user;
+                        state.userId = session.user.id;
+                        loadDataFromSupabase();
+                    } else {
+                        currentUser = null;
+                        state.userId = null;
+                    }
+                    render();
+                });
+                
+                showNotification('✅ Conectado a Supabase');
+                return true;
+            } catch (error) {
+                console.error('Error inicializando Supabase:', error);
+                isOnline = false;
+                return false;
+            }
+        }
+
+        function loadScript(src) {
+            return new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = src;
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.appendChild(script);
+            });
+        }
+
+        async function loadDataFromSupabase() {
+            if (!supabaseClient || !currentUser) return;
+            
+            try {
+                // Cargar gastos
+                const { data: expenses, error: expError } = await supabaseClient
+                    .from('expenses')
+                    .select('*')
+                    .eq('user_id', currentUser.id)
+                    .order('date', { ascending: false });
+                
+                if (!expError && expenses) state.expenses = expenses;
+                
+                // Cargar retiros
+                const { data: withdrawals, error: withError } = await supabaseClient
+                    .from('savings_withdrawals')
+                    .select('*')
+                    .eq('user_id', currentUser.id)
+                    .order('date', { ascending: false });
+                
+                if (!withError && withdrawals) state.savingsWithdrawals = withdrawals;
+                
+                // Cargar deudores
+                const { data: debtors, error: debtError } = await supabaseClient
+                    .from('debtors')
+                    .select('*')
+                    .eq('user_id', currentUser.id)
+                    .order('date', { ascending: false });
+                
+                if (!debtError && debtors) state.debtors = debtors;
+                
+                // Cargar configuración del usuario
+                const { data: config, error: configError } = await supabaseClient
+                    .from('user_config')
+                    .select('*')
+                    .eq('user_id', currentUser.id)
+                    .single();
+                
+                if (!configError && config) {
+                    state.monthlyIncome = config.monthly_income || '';
+                    state.creditCardIncome = config.credit_card_income || '';
+                    state.projectionMonths = config.projection_months || '';
+                    state.monthlySavingsPlan = config.monthly_savings_plan || '';
+                    state.darkMode = config.dark_mode || false;
+                    state.badges = config.badges || [];
+                }
+                
+                state.lastSync = new Date().toISOString();
+                render();
+                showNotification('✅ Datos sincronizados');
+            } catch (error) {
+                console.error('Error cargando datos:', error);
+                showNotification('❌ Error al sincronizar', true);
+            }
+        }
+
+        async function saveToSupabase(table, data) {
+            if (!supabaseClient) {
+                syncQueue.push({ table, data, action: 'upsert' });
+                saveDataLocal();
+                return;
+            }
+            
+            try {
+                const { error } = await supabaseClient
+                    .from(table)
+                    .upsert(data);
+                
+                if (error) throw error;
+            } catch (error) {
+                console.error('Error guardando en Supabase:', error);
+                syncQueue.push({ table, data, action: 'upsert' });
+            }
+        }
+
+        async function deleteFromSupabase(table, id) {
+            if (!supabaseClient) {
+                syncQueue.push({ table, id, action: 'delete' });
+                saveDataLocal();
+                return;
+            }
+            
+            try {
+                const { error } = await supabaseClient
+                    .from(table)
+                    .delete()
+                    .eq('id', id);
+                
+                if (error) throw error;
+            } catch (error) {
+                console.error('Error eliminando de Supabase:', error);
+                syncQueue.push({ table, id, action: 'delete' });
+            }
+        }
+
+        // ========== FUNCIONES DE AUTENTICACIÓN ==========
+        async function signUp(email, password) {
+            if (!supabaseClient) {
+                showNotification('❌ Supabase no configurado', true);
+                return;
+            }
+            
+            try {
+                const { data, error } = await supabaseClient.auth.signUp({
+                    email,
+                    password
+                });
+                
+                if (error) throw error;
+                showNotification('✅ Cuenta creada. Verifica tu email.');
+            } catch (error) {
+                showNotification('❌ ' + error.message, true);
+            }
+        }
+
+        async function signIn(email, password) {
+            if (!supabaseClient) {
+                showNotification('❌ Supabase no configurado', true);
+                return;
+            }
+            
+            try {
+                const { data, error } = await supabaseClient.auth.signInWithPassword({
+                    email,
+                    password
+                });
+                
+                if (error) throw error;
+                showNotification('✅ Sesión iniciada');
+            } catch (error) {
+                showNotification('❌ ' + error.message, true);
+            }
+        }
+
+        async function signOut() {
+            if (!supabaseClient) return;
+            
+            try {
+                await supabaseClient.auth.signOut();
+                currentUser = null;
+                state.userId = null;
+                showNotification('👋 Sesión cerrada');
+                render();
+            } catch (error) {
+                showNotification('❌ Error al cerrar sesión', true);
+            }
+        }
+
+        // ========== FUNCIONES DE UI ==========
+        function toggleDarkMode() {
+            state.darkMode = !state.darkMode;
+            document.body.classList.toggle('dark-mode', state.darkMode);
+            saveData();
+        }
+
+        function toggleSection(section) {
+            state[section] = !state[section];
+            const element = document.getElementById(section);
+            const button = document.getElementById(section + 'Btn');
+            if (element && button) {
+                element.classList.toggle('open');
+                button.classList.toggle('open');
+            }
+        }
+
+        function setTimeFilter(filter) {
+            state.timeFilter = filter;
+            render();
+        }
+
+        function getFilteredExpenses() {
+            const now = new Date();
+            let startDate;
+
+            switch(state.timeFilter) {
+                case 'week':
+                    startDate = new Date(now.setDate(now.getDate() - 7));
+                    break;
+                case 'month':
+                    startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                    break;
+                case 'year':
+                    startDate = new Date(now.getFullYear(), 0, 1);
+                    break;
+                default:
+                    return state.expenses;
+            }
+
+            return state.expenses.filter(exp => new Date(exp.date) >= startDate);
+        }
+
+        // ========== FUNCIONES DE DATOS LOCALES ==========
+        function loadData() {
+            const savedData = localStorage.getItem('expenseTrackerData');
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                state.expenses = data.expenses || [];
+                state.savingsWithdrawals = data.savingsWithdrawals || [];
+                state.savingsDeposits = data.savingsDeposits || [];
+                state.debtors = data.debtors || [];
+                state.loans = data.loans || [];
+                state.monthlyIncome = data.monthlyIncome || '';
+                state.creditCardIncome = data.creditCardIncome || '';
+                state.owedMoney = data.owedMoney || '';
+                state.projectionMonths = data.projectionMonths || '';
+                state.monthlySavingsPlan = data.monthlySavingsPlan || '';
+                state.darkMode = data.darkMode || false;
+                state.badges = data.badges || [];
+                state.lastMonthSavings = data.lastMonthSavings || 0;
+                syncQueue = data.syncQueue || [];
+            }
+            document.body.classList.toggle('dark-mode', state.darkMode);
+            checkBadges();
+            render();
+        }
+
+        function saveDataLocal() {
+            const dataToSave = {
+                expenses: state.expenses,
+                savingsWithdrawals: state.savingsWithdrawals,
+                savingsDeposits: state.savingsDeposits,
+                debtors: state.debtors,
+                loans: state.loans,
+                monthlyIncome: state.monthlyIncome,
+                creditCardIncome: state.creditCardIncome,
+                owedMoney: state.owedMoney,
+                projectionMonths: state.projectionMonths,
+                monthlySavingsPlan: state.monthlySavingsPlan,
+                darkMode: state.darkMode,
+                badges: state.badges,
+                lastMonthSavings: state.lastMonthSavings,
+                syncQueue: syncQueue,
+                lastSaved: new Date().toISOString()
+            };
+            localStorage.setItem('expenseTrackerData', JSON.stringify(dataToSave));
+        }
+
+        function saveData() {
+            saveDataLocal();
+            
+            if (supabaseClient) {
+                // Guardar configuración en Supabase (modo público)
+                saveToSupabase('user_config', {
+                    id: 1, // ID fijo para configuración pública
+                    monthly_income: parseFloat(state.monthlyIncome) || 0,
+                    credit_card_income: parseFloat(state.creditCardIncome) || 0,
+                    projection_months: parseInt(state.projectionMonths) || 0,
+                    monthly_savings_plan: parseFloat(state.monthlySavingsPlan) || 0,
+                    dark_mode: state.darkMode,
+                    badges: state.badges
+                });
+            }
+            
+            showNotification('✅ Datos guardados correctamente');
+        }
+
+        function exportData() {
+            const dataToExport = {
+                expenses: state.expenses,
+                savingsWithdrawals: state.savingsWithdrawals,
+                debtors: state.debtors,
+                monthlyIncome: state.monthlyIncome,
+                creditCardIncome: state.creditCardIncome,
+                owedMoney: state.owedMoney,
+                projectionMonths: state.projectionMonths,
+                monthlySavingsPlan: state.monthlySavingsPlan,
+                exportDate: new Date().toISOString()
+            };
+            
+            const dataStr = JSON.stringify(dataToExport, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `gastos_backup_${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            URL.revokeObjectURL(url);
+            
+            showNotification('📥 Archivo descargado correctamente');
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    state.expenses = data.expenses || [];
+                    state.savingsWithdrawals = data.savingsWithdrawals || [];
+                    state.debtors = data.debtors || [];
+                    state.monthlyIncome = data.monthlyIncome || '';
+                    state.creditCardIncome = data.creditCardIncome || '';
+                    state.owedMoney = data.owedMoney || '';
+                    state.projectionMonths = data.projectionMonths || '';
+                    state.monthlySavingsPlan = data.monthlySavingsPlan || '';
+                    
+                    saveData();
+                    render();
+                    showNotification('✅ Datos importados correctamente');
+                } catch (error) {
+                    showNotification('❌ Error al importar archivo', true);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function showNotification(message, isError = false) {
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white font-medium z-50 animate-slide-in ${isError ? 'bg-red-500' : 'bg-green-500'}`;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transition = 'opacity 0.3s';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        function checkBadges() {
+            badgeDefinitions.forEach(badge => {
+                if (badge.condition() && !state.badges.includes(badge.id)) {
+                    state.badges.push(badge.id);
+                    showNotification(`🎉 ¡Nuevo logro desbloqueado: ${badge.name}!`);
+                }
+            });
+        }
+
+        function checkNoDaysNoLuxury(days) {
+            if (state.expenses.length === 0) return false;
+            const luxuryCategories = ['🎮 Entretenimiento', '🍕 Restaurantes', '🛍️ Compras', '✈️ Viajes'];
+            const now = new Date();
+            const daysAgo = new Date(now.setDate(now.getDate() - days));
+            
+            const recentLuxury = state.expenses.filter(exp => 
+                luxuryCategories.includes(exp.category) && new Date(exp.date) >= daysAgo
+            );
+            
+            return recentLuxury.length === 0 && state.expenses.some(exp => new Date(exp.date) >= daysAgo);
+        }
+
+        // ========== FUNCIONES DE GASTOS ==========
+        function addExpense() {
+            if (!state.description || !state.amount || parseFloat(state.amount) <= 0) {
+                showNotification('❌ Completa todos los campos correctamente', true);
+                return;
+            }
+
+            if (state.editingExpenseId) {
+                const index = state.expenses.findIndex(exp => exp.id === state.editingExpenseId);
+                if (index !== -1) {
+                    const updatedExpense = {
+                        id: state.editingExpenseId,
+                        description: state.description,
+                        amount: parseFloat(state.amount),
+                        category: state.category,
+                        date: state.date
+                    };
+                    state.expenses[index] = updatedExpense;
+                    saveToSupabase('expenses', updatedExpense);
+                    showNotification('✅ Gasto actualizado');
+                }
+                state.editingExpenseId = null;
+            } else {
+                const newExpense = {
+                    id: Date.now(),
+                    description: state.description,
+                    amount: parseFloat(state.amount),
+                    category: state.category,
+                    date: state.date
+                };
+                state.expenses.unshift(newExpense);
+                saveToSupabase('expenses', newExpense);
+                showNotification('✅ Gasto añadido');
+            }
+
+            state.description = '';
+            state.amount = '';
+            state.date = new Date().toISOString().split('T')[0];
+            
+            checkBadges();
+            saveDataLocal();
+            render();
+        }
+
+        function editExpense(id) {
+            const expense = state.expenses.find(exp => exp.id === id);
+            if (expense) {
+                state.editingExpenseId = id;
+                state.description = expense.description;
+                state.amount = expense.amount.toString();
+                state.category = expense.category;
+                state.date = expense.date;
+                render();
+                setTimeout(() => {
+                    document.getElementById('description').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 100);
+            }
+        }
+
+        function cancelEdit() {
+            state.editingExpenseId = null;
+            state.description = '';
+            state.amount = '';
+            state.category = '🍎 Alimentación';
+            state.date = new Date().toISOString().split('T')[0];
+            render();
+        }
+
+        function deleteExpense(id) {
+            state.expenses = state.expenses.filter(exp => exp.id !== id);
+            deleteFromSupabase('expenses', id);
+            checkBadges();
+            saveDataLocal();
+            render();
+            showNotification('🗑️ Gasto eliminado');
+        }
+
+        // ========== FUNCIONES DE CÁLCULO ==========
+        function getCategoryType(catName) {
+            const cat = categories.find(c => c.name === catName);
+            return cat ? cat.type : 'otros';
+        }
+
+        function getTotalByType() {
+            const totals = {
+                esencial: 0,
+                salida: 0,
+                ahorro: 0,
+                bizum: 0,
+                suscripcion: 0,
+                otros: 0
+            };
+            const filtered = getFilteredExpenses();
+            filtered.forEach(exp => {
+                const type = getCategoryType(exp.category);
+                totals[type] += exp.amount;
+            });
+            return totals;
+        }
+
+        function getTotalByCategory() {
+            const totals = {};
+            const filtered = getFilteredExpenses();
+            categories.forEach(cat => {
+                totals[cat.name] = filtered
+                    .filter(exp => exp.category === cat.name)
+                    .reduce((sum, exp) => sum + exp.amount, 0);
+            });
+            return totals;
+        }
+
+        function getTotalMonth() {
+            return getFilteredExpenses().reduce((sum, exp) => sum + exp.amount, 0);
+        }
+
+        function getTotalIncome() {
+            return (parseFloat(state.monthlyIncome) || 0) + (parseFloat(state.creditCardIncome) || 0);
+        }
+
+        function getTotalWithdrawals() {
+            return state.savingsWithdrawals.reduce((sum, withdrawal) => sum + withdrawal.amount, 0);
+        }
+
+        function getTotalDeposits() {
+            return state.savingsDeposits.reduce((sum, deposit) => sum + deposit.amount, 0);
+        }
+
+        function getNetSavings() {
+            const typeTotals = getTotalByType();
+            return typeTotals.ahorro + getTotalDeposits() - getTotalWithdrawals();
+        }
+
+        // ========== FUNCIONES DE RETIROS ==========
+        function addWithdrawal() {
+            if (!state.withdrawalDescription || !state.withdrawalAmount || parseFloat(state.withdrawalAmount) <= 0) {
+                showNotification('❌ Completa todos los campos correctamente', true);
+                return;
+            }
+
+            const totalSavings = getTotalByType().ahorro;
+            const currentWithdrawals = getTotalWithdrawals();
+            const availableSavings = totalSavings - currentWithdrawals;
+
+            if (parseFloat(state.withdrawalAmount) > availableSavings) {
+                showNotification('❌ No tienes suficiente ahorro disponible', true);
+                return;
+            }
+
+            const newWithdrawal = {
+                id: Date.now(),
+                description: state.withdrawalDescription,
+                amount: parseFloat(state.withdrawalAmount),
+                date: new Date().toISOString().split('T')[0]
+            };
+
+            state.savingsWithdrawals.unshift(newWithdrawal);
+            saveToSupabase('savings_withdrawals', newWithdrawal);
+            state.withdrawalDescription = '';
+            state.withdrawalAmount = '';
+            
+            saveDataLocal();
+            render();
+            showNotification('✅ Retiro registrado');
+        }
+
+        function deleteWithdrawal(id) {
+            state.savingsWithdrawals = state.savingsWithdrawals.filter(w => w.id !== id);
+            deleteFromSupabase('savings_withdrawals', id);
+            saveDataLocal();
+            render();
+            showNotification('🗑️ Retiro eliminado');
+        }
+
+        // ========== FUNCIONES DE DEPÓSITOS DE AHORRO ==========
+        function addDeposit() {
+            if (!state.depositDescription || !state.depositAmount || parseFloat(state.depositAmount) <= 0) {
+                showNotification('❌ Completa todos los campos correctamente', true);
+                return;
+            }
+
+            const newDeposit = {
+                id: Date.now(),
+                description: state.depositDescription,
+                amount: parseFloat(state.depositAmount),
+                date: new Date().toISOString().split('T')[0]
+            };
+
+            state.savingsDeposits.unshift(newDeposit);
+            saveToSupabase('savings_deposits', newDeposit);
+            state.depositDescription = '';
+            state.depositAmount = '';
+            
+            checkBadges();
+            saveDataLocal();
+            render();
+            showNotification('✅ Ingreso registrado');
+        }
+
+        function deleteDeposit(id) {
+            state.savingsDeposits = state.savingsDeposits.filter(d => d.id !== id);
+            deleteFromSupabase('savings_deposits', id);
+            saveDataLocal();
+            render();
+            showNotification('🗑️ Ingreso eliminado');
+        }
+
+        // ========== FUNCIONES DE DEUDORES ==========
+        function getTotalOwed() {
+            return state.debtors.reduce((sum, debtor) => sum + debtor.amount, 0);
+        }
+
+        function addDebtor() {
+            if (!state.debtorName || !state.debtorAmount || parseFloat(state.debtorAmount) <= 0) {
+                showNotification('❌ Completa todos los campos correctamente', true);
+                return;
+            }
+
+            const newDebtor = {
+                id: Date.now(),
+                name: state.debtorName,
+                amount: parseFloat(state.debtorAmount),
+                date: new Date().toISOString().split('T')[0]
+            };
+
+            state.debtors.unshift(newDebtor);
+            saveToSupabase('debtors', newDebtor);
+            state.debtorName = '';
+            state.debtorAmount = '';
+            
+            saveDataLocal();
+            render();
+            showNotification('✅ Deudor añadido');
+        }
+
+        function deleteDebtor(id) {
+            state.debtors = state.debtors.filter(d => d.id !== id);
+            deleteFromSupabase('debtors', id);
+            saveDataLocal();
+            render();
+            showNotification('🗑️ Deudor eliminado');
+        }
+
+        function remindDebtorWhatsApp(name, amount) {
+            const message = `Hola ${name}, te recuerdo que me debes ${formatEuro(amount)}. ¡Gracias! 😊`;
+            const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
+            window.open(url, '_blank');
+        }
+
+        // ========== FUNCIONES DE PRÉSTAMOS ==========
+        function getTotalLoans() {
+            return state.loans.reduce((sum, loan) => sum + loan.pendingAmount, 0);
+        }
+
+        function getTotalMonthlyLoanPayments() {
+            const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+            return state.loans.reduce((sum, loan) => {
+                // Solo contar si el préstamo está activo (fecha de inicio <= mes actual)
+                if (loan.startDate && loan.startDate > currentMonth) {
+                    return sum; // Préstamo programado para el futuro, no descontar
+                }
+                return sum + loan.monthlyPayment;
+            }, 0);
+        }
+
+        function isLoanActive(loan) {
+            if (!loan.startDate) return true; // Si no tiene fecha, está activo
+            const currentMonth = new Date().toISOString().slice(0, 7);
+            return loan.startDate <= currentMonth;
+        }
+
+        function addLoan() {
+            if (!state.loanName || !state.loanAmount || !state.loanMonths || 
+                parseFloat(state.loanAmount) <= 0 || parseInt(state.loanMonths) <= 0) {
+                showNotification('❌ Completa todos los campos correctamente', true);
+                return;
+            }
+
+            const totalAmount = parseFloat(state.loanAmount);
+            const months = parseInt(state.loanMonths);
+            const paidAmount = parseFloat(state.loanPaid) || 0;
+            const pendingAmount = totalAmount - paidAmount;
+            const remainingMonths = Math.ceil(pendingAmount / (totalAmount / months));
+            const monthlyPayment = pendingAmount / remainingMonths;
+            const startDate = state.loanStartDate || new Date().toISOString().slice(0, 7); // Si no hay fecha, mes actual
+
+            const newLoan = {
+                id: Date.now(),
+                name: state.loanName,
+                totalAmount: totalAmount,
+                pendingAmount: pendingAmount,
+                paidAmount: paidAmount,
+                totalMonths: months,
+                remainingMonths: remainingMonths,
+                monthlyPayment: monthlyPayment,
+                startDate: startDate,
+                date: new Date().toISOString().split('T')[0]
+            };
+
+            state.loans.unshift(newLoan);
+            
+            // Mapear a snake_case para Supabase
+            saveToSupabase('loans', {
+                id: newLoan.id,
+                name: newLoan.name,
+                total_amount: newLoan.totalAmount,
+                pending_amount: newLoan.pendingAmount,
+                paid_amount: newLoan.paidAmount,
+                total_months: newLoan.totalMonths,
+                remaining_months: newLoan.remainingMonths,
+                monthly_payment: newLoan.monthlyPayment,
+                start_date: newLoan.startDate,
+                date: newLoan.date
+            });
+            
+            state.loanName = '';
+            state.loanAmount = '';
+            state.loanMonths = '';
+            state.loanPaid = '';
+            state.loanStartDate = '';
+            
+            saveDataLocal();
+            render();
+            
+            const isActive = isLoanActive(newLoan);
+            showNotification(isActive ? '✅ Préstamo añadido' : `✅ Préstamo programado para ${newLoan.startDate}`);
+        }
+
+        function payLoan(id, amount) {
+            const loan = state.loans.find(l => l.id === id);
+            if (!loan) return;
+
+            // Verificar si el préstamo está activo
+            if (!isLoanActive(loan)) {
+                showNotification('❌ Este préstamo no está activo aún', true);
+                return;
+            }
+
+            const paymentAmount = parseFloat(amount) || loan.monthlyPayment;
+            
+            if (paymentAmount > loan.pendingAmount) {
+                showNotification('❌ El pago excede la deuda pendiente', true);
+                return;
+            }
+
+            loan.paidAmount += paymentAmount;
+            loan.pendingAmount -= paymentAmount;
+            
+            if (loan.pendingAmount <= 0) {
+                loan.pendingAmount = 0;
+                loan.remainingMonths = 0;
+                showNotification('🎉 ¡Préstamo liquidado!');
+            } else {
+                loan.remainingMonths = Math.ceil(loan.pendingAmount / loan.monthlyPayment);
+                showNotification('✅ Pago registrado');
+            }
+
+            // Mapear a snake_case para Supabase
+            saveToSupabase('loans', {
+                id: loan.id,
+                name: loan.name,
+                total_amount: loan.totalAmount,
+                pending_amount: loan.pendingAmount,
+                paid_amount: loan.paidAmount,
+                total_months: loan.totalMonths,
+                remaining_months: loan.remainingMonths,
+                monthly_payment: loan.monthlyPayment,
+                start_date: loan.startDate,
+                date: loan.date
+            });
+            
+            saveDataLocal();
+            render();
+        }
+
+        function deleteLoan(id) {
+            state.loans = state.loans.filter(l => l.id !== id);
+            deleteFromSupabase('loans', id);
+            saveDataLocal();
+            render();
+            showNotification('🗑️ Préstamo eliminado');
+        }
+
+        function amortizeLoan(id) {
+            const input = document.getElementById(`amortize-${id}`);
+            const amount = parseFloat(input?.value) || 0;
+            
+            if (amount <= 0) {
+                showNotification('❌ Introduce una cantidad válida', true);
+                return;
+            }
+            
+            const loan = state.loans.find(l => l.id === id);
+            if (!loan) return;
+            
+            if (amount > loan.pendingAmount) {
+                showNotification('❌ La cantidad excede la deuda pendiente', true);
+                return;
+            }
+            
+            loan.paidAmount += amount;
+            loan.pendingAmount -= amount;
+            
+            if (loan.pendingAmount <= 0) {
+                loan.pendingAmount = 0;
+                loan.remainingMonths = 0;
+                loan.monthlyPayment = 0;
+                showNotification('🎉 ¡Préstamo liquidado!');
+            } else {
+                // Recalcular meses restantes manteniendo la cuota
+                loan.remainingMonths = Math.ceil(loan.pendingAmount / loan.monthlyPayment);
+                showNotification(`✅ Amortización de ${formatEuro(amount)} realizada`);
+            }
+            
+            // Guardar en Supabase
+            saveToSupabase('loans', {
+                id: loan.id,
+                name: loan.name,
+                total_amount: loan.totalAmount,
+                pending_amount: loan.pendingAmount,
+                paid_amount: loan.paidAmount,
+                total_months: loan.totalMonths,
+                remaining_months: loan.remainingMonths,
+                monthly_payment: loan.monthlyPayment,
+                start_date: loan.startDate,
+                date: loan.date
+            });
+            
+            saveDataLocal();
+            render();
+        }
+
+        function amortizeLoanFull(id) {
+            const loan = state.loans.find(l => l.id === id);
+            if (!loan) return;
+            
+            if (!confirm(`¿Liquidar completamente "${loan.name}" por ${formatEuro(loan.pendingAmount)}?`)) {
+                return;
+            }
+            
+            loan.paidAmount = loan.totalAmount;
+            loan.pendingAmount = 0;
+            loan.remainingMonths = 0;
+            loan.monthlyPayment = 0;
+            
+            // Guardar en Supabase
+            saveToSupabase('loans', {
+                id: loan.id,
+                name: loan.name,
+                total_amount: loan.totalAmount,
+                pending_amount: loan.pendingAmount,
+                paid_amount: loan.paidAmount,
+                total_months: loan.totalMonths,
+                remaining_months: loan.remainingMonths,
+                monthly_payment: loan.monthlyPayment,
+                start_date: loan.startDate,
+                date: loan.date
+            });
+            
+            saveDataLocal();
+            render();
+            showNotification('🎉 ¡Préstamo liquidado completamente!');
+        }
+
+        // ========== FUNCIONES DE PROYECCIONES ==========
+        function calculateProjections() {
+            const months = parseFloat(state.projectionMonths) || 0;
+            const monthlySavings = parseFloat(state.monthlySavingsPlan) || 0;
+            const currentSavings = getNetSavings();
+            const owed = getTotalOwed();
+            const remainingBalance = getTotalIncome() - getTotalMonth() - getTotalMonthlyLoanPayments();
+            
+            const validMonthlySavings = monthlySavings <= remainingBalance ? monthlySavings : remainingBalance;
+            
+            const projectionFromZero = validMonthlySavings * months;
+            const projectionWithCurrent = currentSavings + projectionFromZero;
+            const projectionWithOwed = projectionWithCurrent + owed;
+            
+            return {
+                fromZero: projectionFromZero,
+                withCurrent: projectionWithCurrent,
+                withoutOwed: projectionWithCurrent,
+                withOwed: projectionWithOwed,
+                validMonthlySavings
+            };
+        }
+
+        function getFinancialHealthMessage() {
+            const netSavings = getNetSavings();
+            const totalIncome = getTotalIncome();
+            const totalExpenses = getTotalMonth();
+            const savingsRate = totalIncome > 0 ? (netSavings / totalIncome) * 100 : 0;
+            const typeTotals = getTotalByType();
+            
+            let messages = [];
+            
+            if (savingsRate >= 20) {
+                messages.push('🌟 ¡Excelente! Estás ahorrando más del 20% de tus ingresos');
+            } else if (savingsRate >= 10) {
+                messages.push('👍 Buen trabajo, estás ahorrando un ' + savingsRate.toFixed(1) + '%');
+            } else if (savingsRate > 0) {
+                messages.push('⚠️ Intenta aumentar tu tasa de ahorro (actual: ' + savingsRate.toFixed(1) + '%)');
+            } else if (totalIncome > 0) {
+                messages.push('❗ No estás ahorrando este mes. ¡Intenta guardar algo!');
+            }
+            
+            if (typeTotals.salida > totalIncome * 0.3) {
+                messages.push('💡 Tus gastos en salidas superan el 30% de tus ingresos');
+            }
+            
+            if (state.lastMonthSavings > 0 && netSavings > state.lastMonthSavings) {
+                const increase = ((netSavings - state.lastMonthSavings) / state.lastMonthSavings * 100).toFixed(1);
+                messages.push(`📈 ¡Has ahorrado un ${increase}% más que el mes pasado!`);
+            }
+            
+            return messages;
+        }
+
+        // ========== GRÁFICO ==========
+        let chartInstance = null;
+        function renderChart() {
+            const ctx = document.getElementById('expenseChart');
+            if (!ctx) return;
+            
+            const totals = getTotalByCategory();
+            const labels = [];
+            const data = [];
+            const colors = [];
+            
+            const colorPalette = [
+                '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#ef4444',
+                '#f59e0b', '#f97316', '#d946ef', '#06b6d4', '#14b8a6',
+                '#6366f1', '#8b5cf6', '#64748b', '#475569'
+            ];
+            
+            categories.forEach((cat, idx) => {
+                if (totals[cat.name] > 0) {
+                    labels.push(cat.displayName);
+                    data.push(totals[cat.name]);
+                    colors.push(colorPalette[idx % colorPalette.length]);
+                }
+            });
+            
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+            
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors,
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 12,
+                                font: { size: 11 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.parsed;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = ((value / total) * 100).toFixed(1);
+                                    return `${context.label}: ${formatEuro(value)} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateTotalsOnly() {
+            const monthTotal = getTotalMonth();
+            const monthlyLoanPayments = getTotalMonthlyLoanPayments();
+            const remainingBalance = getTotalIncome() - monthTotal - monthlyLoanPayments;
+
+            const saldoElement = document.querySelector('.saldo-display');
+            if (saldoElement) {
+                saldoElement.className = `saldo-display amount-display-large font-bold ${remainingBalance >= 0 ? 'text-emerald-600' : 'text-red-600'}`;
+                saldoElement.textContent = formatEuro(remainingBalance);
+            }
+        }
+
+        // ========== RENDER PRINCIPAL ==========
+        function render() {
+            const typeTotals = getTotalByType();
+            const totals = getTotalByCategory();
+            const monthTotal = getTotalMonth();
+            const totalLoans = getTotalLoans();
+            const monthlyLoanPayments = getTotalMonthlyLoanPayments();
+            const remainingBalance = getTotalIncome() - monthTotal - monthlyLoanPayments;
+            const projections = calculateProjections();
+            const healthMessages = getFinancialHealthMessage();
+            const earnedBadges = badgeDefinitions.filter(b => state.badges.includes(b.id));
+
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <!-- Header -->
+                <div class="bg-white rounded-2xl shadow-sm p-5 mb-4 card animate-slide-in border border-gray-100">
+                    <div class="flex flex-wrap justify-between items-start gap-4 mb-4">
+                        <div class="flex-1 min-w-[280px]">
+                            <div class="flex items-center gap-3 mb-1">
+                                <h1 class="text-2xl md:text-3xl font-bold text-gray-800 tracking-tight">
+                                    💰 Organizador de Gastos
+                                </h1>
+                                <div class="connection-status ${isOnline ? 'online' : 'offline'}">
+                                    <span class="connection-dot ${isOnline ? 'online' : 'offline'}"></span>
+                                    ${isOnline ? 'Sincronizado' : 'Local'}
+                                </div>
+                            </div>
+                            <p class="text-gray-500 text-sm mb-4">Controla tus finanzas de forma simple</p>
+                            
+                            <!-- Filtros de tiempo -->
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="setTimeFilter('week')" class="time-filter px-4 py-2 rounded-lg text-sm ${state.timeFilter === 'week' ? 'time-filter-active' : 'text-gray-600'}">
+                                    Semana
+                                </button>
+                                <button onclick="setTimeFilter('month')" class="time-filter px-4 py-2 rounded-lg text-sm ${state.timeFilter === 'month' ? 'time-filter-active' : 'text-gray-600'}">
+                                    Mes
+                                </button>
+                                <button onclick="setTimeFilter('year')" class="time-filter px-4 py-2 rounded-lg text-sm ${state.timeFilter === 'year' ? 'time-filter-active' : 'text-gray-600'}">
+                                    Año
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="toggleDarkMode()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition text-sm">
+                                ${state.darkMode ? '☀️' : '🌙'}
+                            </button>
+                            <button onclick="saveData()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-2 rounded-lg transition text-sm">
+                                💾
+                            </button>
+                            <button onclick="exportData()" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg transition text-sm">
+                                📥
+                            </button>
+                            <label class="bg-violet-500 hover:bg-violet-600 text-white px-3 py-2 rounded-lg transition cursor-pointer text-sm">
+                                📤
+                                <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+                            </label>
+                        </div>
+                    </div>
+                    
+                    ${earnedBadges.length > 0 ? `
+                        <div class="mb-4 p-3 bg-amber-50 rounded-xl border border-amber-200 animate-fade-in">
+                            <h3 class="text-xs font-semibold text-amber-800 mb-2 uppercase tracking-wide">🏆 Logros</h3>
+                            <div class="flex gap-2 flex-wrap">
+                                ${earnedBadges.map(badge => `
+                                    <div class="badge-glow px-3 py-1.5 bg-white rounded-full border border-amber-300 text-xs font-medium text-amber-800" title="${badge.name}">
+                                        ${badge.icon} ${badge.name}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    ${healthMessages.length > 0 ? `
+                        <div class="mb-4 space-y-2 animate-fade-in">
+                            ${healthMessages.map(msg => `
+                                <div class="p-2.5 bg-blue-50 border-l-3 border-blue-400 rounded-r-lg">
+                                    <p class="text-xs text-blue-800">${msg}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+                    
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
+                        <div>
+                            <label class="text-xs font-medium text-gray-500 block mb-1.5">Ingresos del mes</label>
+                            <input type="number" id="monthlyIncome" value="${state.monthlyIncome}" placeholder="0.00" step="0.01" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg transition text-sm" />
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-gray-500 block mb-1.5">Donaciones</label>
+                            <input type="number" id="creditCardIncome" value="${state.creditCardIncome}" placeholder="0.00" step="0.01" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg transition text-sm" />
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-gray-500 block mb-1.5">Me deben</label>
+                            <div class="px-3 py-2.5 bg-emerald-50 border border-emerald-200 rounded-lg font-semibold text-emerald-700 text-sm">
+                                ${formatEuro(getTotalOwed())}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tarjetas de Totales -->
+                <div class="totals-grid mb-4">
+                    <div class="total-card rounded-xl p-4 border-l-4 border-blue-500 animate-slide-in col-span-2 md:col-span-1">
+                        <p class="text-gray-500 text-xs mb-1">Saldo Disponible</p>
+                        <p class="saldo-display amount-display-large ${remainingBalance >= 0 ? 'text-emerald-600' : 'text-red-600'}">
+                            ${formatEuro(remainingBalance)}
+                        </p>
+                        ${monthlyLoanPayments > 0 ? `<p class="text-xs text-gray-400 mt-1">Incluye -${formatEuro(monthlyLoanPayments)} préstamos</p>` : ''}
+                    </div>
+
+                    <div class="total-card rounded-xl p-3 border-l-4 border-green-400 animate-slide-in cursor-pointer hover:bg-green-50 transition" onclick="showExpensesByType('esencial', 'Esenciales')">
+                        <p class="text-gray-400 text-xs">Esenciales</p>
+                        <p class="amount-display text-gray-800">${formatEuro(typeTotals.esencial)}</p>
+                    </div>
+
+                    <div class="total-card rounded-xl p-3 border-l-4 border-pink-400 animate-slide-in cursor-pointer hover:bg-pink-50 transition" onclick="showExpensesByType('salida', 'Salidas')">
+                        <p class="text-gray-400 text-xs">Salidas</p>
+                        <p class="amount-display text-gray-800">${formatEuro(typeTotals.salida)}</p>
+                    </div>
+
+                    <div class="total-card rounded-xl p-3 border-l-4 border-emerald-400 animate-slide-in cursor-pointer hover:bg-emerald-50 transition" onclick="showSavingsDetail()">
+                        <p class="text-gray-400 text-xs">Ahorro Neto</p>
+                        <p class="amount-display text-emerald-600">${formatEuro(getNetSavings())}</p>
+                    </div>
+
+                    <div class="total-card rounded-xl p-3 border-l-4 border-indigo-400 animate-slide-in cursor-pointer hover:bg-indigo-50 transition" onclick="showExpensesByType('bizum', 'Bizums')">
+                        <p class="text-gray-400 text-xs">Bizums</p>
+                        <p class="amount-display text-gray-800">${formatEuro(typeTotals.bizum)}</p>
+                    </div>
+
+                    <div class="total-card rounded-xl p-3 border-l-4 border-violet-400 animate-slide-in cursor-pointer hover:bg-violet-50 transition" onclick="showExpensesByType('suscripcion', 'Suscripciones')">
+                        <p class="text-gray-400 text-xs">Suscrip.</p>
+                        <p class="amount-display text-gray-800">${formatEuro(typeTotals.suscripcion)}</p>
+                    </div>
+
+                    <div class="total-card rounded-xl p-3 border-l-4 border-orange-400 animate-slide-in cursor-pointer hover:bg-orange-50 transition" onclick="showLoansDetail()">
+                        <p class="text-gray-400 text-xs">Préstamos</p>
+                        <p class="amount-display text-orange-600">${formatEuro(totalLoans)}</p>
+                    </div>
+                </div>
+                
+                <!-- Modal de detalles -->
+                <div id="detailModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4" onclick="closeDetailModal(event)">
+                    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[80vh] overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+                        <div class="p-4 border-b border-gray-100 flex justify-between items-center">
+                            <h3 id="modalTitle" class="text-lg font-semibold text-gray-800"></h3>
+                            <button onclick="closeDetailModal()" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+                        </div>
+                        <div id="modalContent" class="p-4 overflow-y-auto max-h-[60vh] custom-scroll"></div>
+                    </div>
+                </div>
+
+                <!-- Gráfico de distribución -->
+                ${Object.values(totals).some(v => v > 0) ? `
+                    <div class="bg-white rounded-xl p-5 card animate-slide-in mb-4 border border-gray-100">
+                        <h2 class="text-base font-semibold text-gray-800 mb-3">📊 Distribución</h2>
+                        <div style="height: 260px; position: relative;">
+                            <canvas id="expenseChart"></canvas>
+                        </div>
+                    </div>
+                ` : ''}
+
+                <!-- Fila principal: Formulario | Categorías | Historial -->
+                <div class="grid md:grid-cols-3 gap-4 mb-4">
+                    <!-- Formulario -->
+                    <div class="bg-white rounded-xl p-5 card animate-slide-in border ${state.editingExpenseId ? 'border-amber-300 ring-2 ring-amber-100' : 'border-gray-100'}">
+                        <h2 class="text-base font-semibold text-gray-800 mb-4">${state.editingExpenseId ? '✏️ Editar Gasto' : '➕ Nuevo Gasto'}</h2>
+                        <div class="space-y-3">
+                            <input type="text" id="description" value="${state.description}" placeholder="Descripción" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg transition text-sm" />
+                            <input type="number" id="amount" value="${state.amount}" placeholder="0.00" step="0.01" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg transition text-sm" />
+                            <select id="category" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg transition text-sm">
+                                ${categories.map(cat => `<option value="${cat.name}" ${state.category === cat.name ? 'selected' : ''}>${cat.name}</option>`).join('')}
+                            </select>
+                            <input type="date" id="date" value="${state.date}" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg transition text-sm" />
+                            <div class="flex gap-2">
+                                <button onclick="addExpense()" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white py-2.5 rounded-lg transition text-sm">
+                                    ${state.editingExpenseId ? '✓ Actualizar' : '+ Agregar'}
+                                </button>
+                                ${state.editingExpenseId ? `<button onclick="cancelEdit()" class="px-4 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2.5 rounded-lg transition text-sm">✕</button>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Gastos por Categoría -->
+                    <div class="bg-white rounded-xl p-5 max-h-[480px] overflow-y-auto custom-scroll card animate-slide-in border border-gray-100">
+                        <h2 class="text-base font-semibold text-gray-800 mb-3">📋 Por Categoría</h2>
+                        ${renderCategorySections(totals)}
+                    </div>
+
+                    <!-- Historial de Gastos -->
+                    <div class="bg-white rounded-xl p-5 card animate-slide-in border border-gray-100">
+                        <h2 class="text-base font-semibold text-gray-800 mb-3">📝 Historial</h2>
+                        <div class="space-y-2 max-h-[360px] overflow-y-auto custom-scroll">
+                            ${getFilteredExpenses().length === 0 ? `
+                                <p class="text-gray-400 text-center py-8 text-sm">Sin gastos registrados</p>
+                            ` : getFilteredExpenses().slice(0, 20).map(exp => `
+                                <div class="expense-item flex items-center justify-between p-2.5 rounded-lg">
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center gap-2 mb-0.5">
+                                            <span class="px-2 py-0.5 rounded-full text-xs font-medium ${categoryColors[exp.category]} truncate">
+                                                ${exp.category.split(' ')[0]}
+                                            </span>
+                                            <span class="font-medium text-gray-800 text-sm truncate">${exp.description}</span>
+                                        </div>
+                                        <span class="text-xs text-gray-400">${exp.date}</span>
+                                    </div>
+                                    <div class="flex items-center gap-1 flex-shrink-0">
+                                        <span class="font-semibold text-sm text-gray-800">${formatEuro(exp.amount)}</span>
+                                        <button onclick="editExpense(${exp.id})" class="text-gray-400 hover:text-blue-500 transition p-1.5 hover:bg-blue-50 rounded-lg" title="Editar">✏️</button>
+                                        <button onclick="handleDeleteExpense(${exp.id})" class="text-gray-400 hover:text-red-500 transition p-1.5 hover:bg-red-50 rounded-lg" title="Eliminar">🗑️</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        
+                        ${getFilteredExpenses().length > 0 ? `
+                            <div class="mt-3 pt-3 border-t border-gray-100">
+                                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                    <span class="text-sm font-medium text-gray-600">Total</span>
+                                    <span class="amount-display-large text-blue-600">${formatEuro(monthTotal)}</span>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+
+                <!-- Secciones colapsables -->
+                <div class="grid md:grid-cols-4 gap-4">
+                    <!-- Ahorros -->
+                    <div class="bg-white rounded-xl p-5 card animate-slide-in-right border border-gray-100">
+                        <button onclick="toggleSection('showSavingsSection')" class="w-full flex justify-between items-center mb-3">
+                            <h2 class="text-base font-semibold text-gray-800">💸 Ahorros</h2>
+                            <span id="showSavingsSectionBtn" class="toggle-btn text-lg ${state.showSavingsSection ? 'open' : ''}">▼</span>
+                        </button>
+                        <div id="showSavingsSection" class="collapsible-content ${state.showSavingsSection ? 'open' : ''} custom-scroll">
+                            <div class="mb-3 p-3 bg-emerald-50 rounded-lg">
+                                <div class="flex justify-between text-xs text-gray-600 mb-1">
+                                    <span>Por categoría</span>
+                                    <span class="font-semibold text-emerald-700">${formatEuro(typeTotals.ahorro)}</span>
+                                </div>
+                                <div class="flex justify-between text-xs text-gray-600 mb-1">
+                                    <span>Ingresos extras</span>
+                                    <span class="font-semibold text-emerald-700">+${formatEuro(getTotalDeposits())}</span>
+                                </div>
+                                <div class="flex justify-between text-xs text-gray-600 mb-2">
+                                    <span>Retiros</span>
+                                    <span class="font-semibold text-red-600">-${formatEuro(getTotalWithdrawals())}</span>
+                                </div>
+                                <div class="flex justify-between border-t border-emerald-200 pt-2">
+                                    <span class="text-sm font-medium text-gray-700">Disponible</span>
+                                    <span class="text-sm font-bold text-emerald-700">${formatEuro(getNetSavings())}</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Ingreso -->
+                            <div class="mb-3 p-3 bg-blue-50 rounded-lg">
+                                <p class="text-xs font-semibold text-blue-700 mb-2">➕ Añadir ingreso</p>
+                                <div class="space-y-2">
+                                    <input type="text" id="depositDescription" value="${state.depositDescription}" placeholder="Concepto" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                    <input type="number" id="depositAmount" value="${state.depositAmount}" placeholder="Cantidad" step="0.01" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                    <button onclick="addDeposit()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white py-2 rounded-lg transition text-sm">+ Ingresar</button>
+                                </div>
+                            </div>
+                            
+                            <!-- Retiro -->
+                            <div class="mb-3 p-3 bg-red-50 rounded-lg">
+                                <p class="text-xs font-semibold text-red-700 mb-2">➖ Registrar retiro</p>
+                                <div class="space-y-2">
+                                    <input type="text" id="withdrawalDescription" value="${state.withdrawalDescription}" placeholder="Motivo" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                    <input type="number" id="withdrawalAmount" value="${state.withdrawalAmount}" placeholder="Cantidad" step="0.01" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                    <button onclick="addWithdrawal()" class="w-full bg-red-500 hover:bg-red-600 text-white py-2 rounded-lg transition text-sm">− Retirar</button>
+                                </div>
+                            </div>
+                            
+                            <!-- Historial -->
+                            ${(state.savingsDeposits.length > 0 || state.savingsWithdrawals.length > 0) ? `
+                                <div class="space-y-2">
+                                    <p class="text-xs font-semibold text-gray-500 uppercase">Historial</p>
+                                    ${state.savingsDeposits.map(d => `
+                                        <div class="flex justify-between items-center p-2 bg-emerald-50 rounded-lg">
+                                            <div class="flex-1 min-w-0">
+                                                <p class="font-medium text-xs text-gray-800 truncate">${d.description}</p>
+                                                <p class="text-xs text-gray-400">${d.date}</p>
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                <span class="font-semibold text-emerald-600 text-sm">+${formatEuro(d.amount)}</span>
+                                                <button onclick="handleDeleteDeposit(${d.id})" class="text-gray-400 hover:text-red-500 p-1">🗑️</button>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                    ${state.savingsWithdrawals.map(w => `
+                                        <div class="flex justify-between items-center p-2 bg-red-50 rounded-lg">
+                                            <div class="flex-1 min-w-0">
+                                                <p class="font-medium text-xs text-gray-800 truncate">${w.description}</p>
+                                                <p class="text-xs text-gray-400">${w.date}</p>
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                <span class="font-semibold text-red-600 text-sm">-${formatEuro(w.amount)}</span>
+                                                <button onclick="handleDeleteWithdrawal(${w.id})" class="text-gray-400 hover:text-red-500 p-1">🗑️</button>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : '<p class="text-gray-400 text-xs text-center py-2">Sin movimientos</p>'}
+                        </div>
+                    </div>
+
+                    <!-- Préstamos -->
+                    <div class="bg-white rounded-xl p-5 card animate-slide-in-right border border-gray-100" style="animation-delay: 0.05s;">
+                        <button onclick="toggleSection('showLoansSection')" class="w-full flex justify-between items-center mb-3">
+                            <h2 class="text-base font-semibold text-gray-800">🏦 Préstamos</h2>
+                            <span id="showLoansSectionBtn" class="toggle-btn text-lg ${state.showLoansSection ? 'open' : ''}">▼</span>
+                        </button>
+                        <div id="showLoansSection" class="collapsible-content ${state.showLoansSection ? 'open' : ''} custom-scroll">
+                            <div class="mb-3 p-3 bg-orange-50 rounded-lg">
+                                <div class="flex justify-between text-xs text-gray-600 mb-1">
+                                    <span>Deuda total</span>
+                                    <span class="font-semibold text-orange-700">${formatEuro(totalLoans)}</span>
+                                </div>
+                                <div class="flex justify-between border-t border-orange-200 pt-2">
+                                    <span class="text-sm font-medium text-gray-700">Cuota mensual</span>
+                                    <span class="text-sm font-bold text-orange-700">${formatEuro(monthlyLoanPayments)}</span>
+                                </div>
+                            </div>
+                            <div class="space-y-2 mb-3">
+                                <input type="text" id="loanName" value="${state.loanName}" placeholder="Nombre del préstamo" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                <input type="number" id="loanAmount" value="${state.loanAmount}" placeholder="Capital total" step="0.01" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                <input type="number" id="loanMonths" value="${state.loanMonths}" placeholder="Nº de meses" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                <input type="number" id="loanPaid" value="${state.loanPaid}" placeholder="Ya pagado (opcional)" step="0.01" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                <div>
+                                    <label class="text-xs text-gray-500 mb-1 block">1ª cuota a descontar</label>
+                                    <input type="month" id="loanStartDate" value="${state.loanStartDate}" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                </div>
+                                <button onclick="addLoan()" class="w-full bg-orange-500 hover:bg-orange-600 text-white py-2 rounded-lg transition text-sm">+ Añadir Préstamo</button>
+                            </div>
+                            ${state.loans.length > 0 ? `
+                                <div class="space-y-3">
+                                    ${state.loans.map(l => {
+                                        const active = isLoanActive(l);
+                                        return `
+                                        <div class="p-3 ${active ? 'bg-orange-50 border-orange-200' : 'bg-gray-50 border-gray-200'} rounded-lg border">
+                                            <div class="flex justify-between items-start mb-2">
+                                                <div class="flex-1 min-w-0">
+                                                    <div class="flex items-center gap-2">
+                                                        <p class="font-semibold text-sm text-gray-800 truncate">${l.name}</p>
+                                                        ${!active ? `<span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">📅 ${l.startDate}</span>` : ''}
+                                                    </div>
+                                                    <p class="text-xs text-gray-500">${l.remainingMonths} meses restantes</p>
+                                                </div>
+                                                <button onclick="handleDeleteLoan(${l.id})" class="text-gray-400 hover:text-red-500 p-1">🗑️</button>
+                                            </div>
+                                            <div class="flex justify-between text-xs mb-1">
+                                                <span class="text-gray-500">Pendiente</span>
+                                                <span class="font-bold text-orange-700">${formatEuro(l.pendingAmount)}</span>
+                                            </div>
+                                            <div class="flex justify-between text-xs mb-2">
+                                                <span class="text-gray-500">Cuota mensual</span>
+                                                <span class="font-semibold text-gray-700">${formatEuro(l.monthlyPayment)} ${!active ? '(no activa)' : ''}</span>
+                                            </div>
+                                            <div class="w-full bg-gray-200 rounded-full h-1.5 mb-3">
+                                                <div class="${active ? 'bg-orange-500' : 'bg-gray-400'} h-1.5 rounded-full" style="width: ${(l.paidAmount / l.totalAmount) * 100}%"></div>
+                                            </div>
+                                            
+                                            <!-- Botones de pago -->
+                                            <div class="space-y-2">
+                                                <button onclick="payLoan(${l.id})" class="w-full ${active ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-gray-400'} text-white py-1.5 rounded text-xs transition" ${!active ? 'disabled title="Préstamo no activo aún"' : ''}>
+                                                    ✓ Pagar cuota (${formatEuro(l.monthlyPayment)})
+                                                </button>
+                                                
+                                                <!-- Amortización parcial -->
+                                                <div class="flex gap-1">
+                                                    <input type="number" id="amortize-${l.id}" placeholder="Cantidad" step="0.01" class="flex-1 px-2 py-1.5 border border-gray-200 rounded text-xs" />
+                                                    <button onclick="amortizeLoan(${l.id})" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5 rounded text-xs transition">
+                                                        Amortizar
+                                                    </button>
+                                                </div>
+                                                
+                                                <!-- Amortización total -->
+                                                <button onclick="amortizeLoanFull(${l.id})" class="w-full bg-violet-500 hover:bg-violet-600 text-white py-1.5 rounded text-xs transition">
+                                                    💰 Liquidar todo (${formatEuro(l.pendingAmount)})
+                                                </button>
+                                            </div>
+                                        </div>
+                                    `}).join('')}
+                                </div>
+                            ` : '<p class="text-gray-400 text-xs text-center py-3">Sin préstamos</p>'}
+                        </div>
+                    </div>
+
+                    <!-- Deudas -->
+                    <div class="bg-white rounded-xl p-5 card animate-slide-in-right border border-gray-100" style="animation-delay: 0.1s;">
+                        <button onclick="toggleSection('showDebtorsSection')" class="w-full flex justify-between items-center mb-3">
+                            <h2 class="text-base font-semibold text-gray-800">💵 Me Deben</h2>
+                            <span id="showDebtorsSectionBtn" class="toggle-btn text-lg ${state.showDebtorsSection ? 'open' : ''}">▼</span>
+                        </button>
+                        <div id="showDebtorsSection" class="collapsible-content ${state.showDebtorsSection ? 'open' : ''} custom-scroll">
+                            <div class="mb-3 p-3 bg-blue-50 rounded-lg text-center">
+                                <p class="text-xs text-gray-500 mb-1">Total pendiente</p>
+                                <p class="text-xl font-bold text-blue-600">${formatEuro(getTotalOwed())}</p>
+                            </div>
+                            <div class="space-y-2 mb-3">
+                                <input type="text" id="debtorName" value="${state.debtorName}" placeholder="Nombre" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                <input type="number" id="debtorAmount" value="${state.debtorAmount}" placeholder="Cantidad" step="0.01" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                <button onclick="addDebtor()" class="w-full bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-lg transition text-sm">+ Añadir</button>
+                            </div>
+                            ${state.debtors.length > 0 ? `
+                                <div class="space-y-2">
+                                    ${state.debtors.map(d => `
+                                        <div class="flex justify-between items-center p-2 bg-blue-50 rounded-lg">
+                                            <div class="flex-1 min-w-0">
+                                                <p class="font-medium text-xs text-gray-800 truncate">${d.name}</p>
+                                                <p class="text-xs text-gray-400">${d.date}</p>
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                <span class="font-semibold text-blue-600 text-sm">${formatEuro(d.amount)}</span>
+                                                <button onclick="remindDebtorWhatsApp('${d.name}', ${d.amount})" class="text-gray-400 hover:text-green-500 p-1" title="WhatsApp">📱</button>
+                                                <button onclick="handleDeleteDebtor(${d.id})" class="text-gray-400 hover:text-red-500 p-1">🗑️</button>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : '<p class="text-gray-400 text-xs text-center py-3">Sin deudas</p>'}
+                        </div>
+                    </div>
+
+                    <!-- Proyecciones -->
+                    <div class="bg-white rounded-xl p-5 card animate-slide-in-right border border-gray-100" style="animation-delay: 0.15s;">
+                        <button onclick="toggleSection('showProjectionsSection')" class="w-full flex justify-between items-center mb-3">
+                            <h2 class="text-base font-semibold text-gray-800">📈 Proyecciones</h2>
+                            <span id="showProjectionsSectionBtn" class="toggle-btn text-lg ${state.showProjectionsSection ? 'open' : ''}">▼</span>
+                        </button>
+                        <div id="showProjectionsSection" class="collapsible-content ${state.showProjectionsSection ? 'open' : ''} custom-scroll">
+                            <div class="space-y-2 mb-3">
+                                <input type="number" id="projectionMonths" value="${state.projectionMonths}" placeholder="Meses" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                                <input type="number" id="monthlySavingsPlan" value="${state.monthlySavingsPlan}" placeholder="Ahorro mensual" step="0.01" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+                            </div>
+                            ${state.projectionMonths && state.monthlySavingsPlan ? `
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div class="bg-blue-50 p-3 rounded-lg">
+                                        <p class="text-xs text-blue-600 mb-1">Desde cero</p>
+                                        <p class="text-sm font-bold text-blue-800">${formatEuro(projections.fromZero)}</p>
+                                    </div>
+                                    <div class="bg-emerald-50 p-3 rounded-lg">
+                                        <p class="text-xs text-emerald-600 mb-1">Con actual</p>
+                                        <p class="text-sm font-bold text-emerald-800">${formatEuro(projections.withCurrent)}</p>
+                                    </div>
+                                    <div class="bg-violet-50 p-3 rounded-lg">
+                                        <p class="text-xs text-violet-600 mb-1">Sin prestado</p>
+                                        <p class="text-sm font-bold text-violet-800">${formatEuro(projections.withoutOwed)}</p>
+                                    </div>
+                                    <div class="bg-amber-50 p-3 rounded-lg">
+                                        <p class="text-xs text-amber-600 mb-1">Si pagan</p>
+                                        <p class="text-sm font-bold text-amber-800">${formatEuro(projections.withOwed)}</p>
+                                    </div>
+                                </div>
+                            ` : '<p class="text-gray-400 text-xs text-center py-3">Completa los campos</p>'}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botón Reset -->
+                <div class="mt-6 pt-4 border-t border-gray-200">
+                    <button onclick="resetMonth()" class="w-full bg-gray-100 hover:bg-red-50 text-gray-500 hover:text-red-600 py-3 rounded-xl transition text-sm font-medium border border-gray-200 hover:border-red-200">
+                        🔄 Reset (nuevo mes)
+                    </button>
+                    <p class="text-xs text-gray-400 text-center mt-2">Borra gastos, ingresos y donaciones. Mantiene ahorros, préstamos, deudores y proyecciones.</p>
+                </div>
+            `;
+
+            // Event listeners
+            ['monthlyIncome', 'creditCardIncome'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('input', (e) => {
+                    state[id] = e.target.value;
+                    updateTotalsOnly();
+                });
+            });
+
+            ['projectionMonths', 'monthlySavingsPlan'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('input', (e) => {
+                    state[id] = e.target.value;
+                    render();
+                });
+            });
+
+            ['description', 'amount', 'withdrawalDescription', 'withdrawalAmount', 'depositDescription', 'depositAmount', 'debtorName', 'debtorAmount', 'loanName', 'loanAmount', 'loanMonths', 'loanPaid', 'loanStartDate'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('input', (e) => state[id] = e.target.value);
+            });
+
+            const categoryEl = document.getElementById('category');
+            if (categoryEl) categoryEl.addEventListener('change', (e) => state.category = e.target.value);
+
+            const dateEl = document.getElementById('date');
+            if (dateEl) dateEl.addEventListener('change', (e) => state.date = e.target.value);
+
+            setTimeout(() => renderChart(), 100);
+        }
+
+        function renderCategorySections(totals) {
+            const sections = [
+                { title: 'Esenciales', type: 'esencial', color: 'emerald' },
+                { title: 'Salidas', type: 'salida', color: 'pink' },
+                { title: 'Ahorro', type: 'ahorro', color: 'blue' },
+                { title: 'Bizums', type: 'bizum', color: 'indigo' },
+                { title: 'Suscripciones', type: 'suscripcion', color: 'violet' },
+                { title: 'Otros', type: 'otros', color: 'gray' }
+            ];
+
+            return sections.map(section => {
+                const categoryList = categories.filter(c => c.type === section.type);
+                const hasExpenses = categoryList.some(cat => totals[cat.name] > 0);
+                if (!hasExpenses) return '';
+
+                return `
+                    <div class="mb-4">
+                        <h3 class="text-xs font-semibold text-gray-400 mb-2 uppercase tracking-wide">${section.title}</h3>
+                        <div class="space-y-1.5">
+                            ${categoryList.map(cat => {
+                                if (totals[cat.name] <= 0) return '';
+                                return `
+                                    <div class="category-item flex items-center justify-between p-2.5 bg-gray-50 rounded-lg">
+                                        <span class="text-sm text-gray-700">${cat.icon} ${cat.displayName}</span>
+                                        <span class="font-semibold text-gray-800 text-sm">${formatEuro(totals[cat.name])}</span>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function handleDeleteExpense(id) {
+            if (confirm('¿Eliminar este gasto?')) deleteExpense(id);
+        }
+
+        function handleDeleteWithdrawal(id) {
+            if (confirm('¿Eliminar este retiro?')) deleteWithdrawal(id);
+        }
+
+        function handleDeleteDeposit(id) {
+            if (confirm('¿Eliminar este ingreso?')) deleteDeposit(id);
+        }
+
+        function handleDeleteDebtor(id) {
+            if (confirm('¿Eliminar este deudor?')) deleteDebtor(id);
+        }
+
+        function handleDeleteLoan(id) {
+            if (confirm('¿Eliminar este préstamo?')) deleteLoan(id);
+        }
+
+        // ========== FUNCIONES DE MODAL DE DETALLES ==========
+        function showExpensesByType(type, title) {
+            const filtered = getFilteredExpenses().filter(exp => getCategoryType(exp.category) === type);
+            const total = filtered.reduce((sum, exp) => sum + exp.amount, 0);
+            
+            let content = '';
+            if (filtered.length === 0) {
+                content = '<p class="text-gray-400 text-center py-8">No hay gastos en esta categoría</p>';
+            } else {
+                content = `
+                    <div class="mb-4 p-3 bg-gray-50 rounded-lg flex justify-between items-center">
+                        <span class="text-sm text-gray-600">${filtered.length} gasto${filtered.length !== 1 ? 's' : ''}</span>
+                        <span class="font-bold text-gray-800">${formatEuro(total)}</span>
+                    </div>
+                    <div class="space-y-2">
+                        ${filtered.map(exp => `
+                            <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
+                                <div class="flex-1 min-w-0">
+                                    <p class="font-medium text-sm text-gray-800 truncate">${exp.description}</p>
+                                    <p class="text-xs text-gray-400">${exp.category} • ${exp.date}</p>
+                                </div>
+                                <span class="font-semibold text-gray-800 ml-3">${formatEuro(exp.amount)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+            
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalContent').innerHTML = content;
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function showSavingsDetail() {
+            const savingsExpenses = getFilteredExpenses().filter(exp => getCategoryType(exp.category) === 'ahorro');
+            const totalFromExpenses = savingsExpenses.reduce((sum, exp) => sum + exp.amount, 0);
+            const totalDeposits = getTotalDeposits();
+            const totalWithdrawals = getTotalWithdrawals();
+            const netSavings = getNetSavings();
+            
+            let content = `
+                <div class="space-y-3 mb-4">
+                    <div class="p-3 bg-emerald-50 rounded-lg flex justify-between items-center">
+                        <span class="text-sm text-emerald-700">Por categorías</span>
+                        <span class="font-bold text-emerald-800">${formatEuro(totalFromExpenses)}</span>
+                    </div>
+                    <div class="p-3 bg-blue-50 rounded-lg flex justify-between items-center">
+                        <span class="text-sm text-blue-700">Ingresos extras</span>
+                        <span class="font-bold text-blue-800">+${formatEuro(totalDeposits)}</span>
+                    </div>
+                    <div class="p-3 bg-red-50 rounded-lg flex justify-between items-center">
+                        <span class="text-sm text-red-700">Retiros</span>
+                        <span class="font-bold text-red-800">-${formatEuro(totalWithdrawals)}</span>
+                    </div>
+                    <div class="p-3 bg-gray-100 rounded-lg flex justify-between items-center border-t-2 border-emerald-500">
+                        <span class="text-sm font-semibold text-gray-700">Ahorro Neto</span>
+                        <span class="font-bold text-emerald-700">${formatEuro(netSavings)}</span>
+                    </div>
+                </div>
+            `;
+            
+            if (savingsExpenses.length > 0) {
+                content += `
+                    <p class="text-xs font-semibold text-gray-500 uppercase mb-2">Gastos de ahorro</p>
+                    <div class="space-y-2">
+                        ${savingsExpenses.map(exp => `
+                            <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                                <div class="flex-1 min-w-0">
+                                    <p class="font-medium text-sm text-gray-800 truncate">${exp.description}</p>
+                                    <p class="text-xs text-gray-400">${exp.category} • ${exp.date}</p>
+                                </div>
+                                <span class="font-semibold text-emerald-700 ml-3">${formatEuro(exp.amount)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+            
+            if (state.savingsDeposits.length > 0) {
+                content += `
+                    <p class="text-xs font-semibold text-gray-500 uppercase mb-2 mt-4">Ingresos extras</p>
+                    <div class="space-y-2">
+                        ${state.savingsDeposits.map(d => `
+                            <div class="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
+                                <div class="flex-1 min-w-0">
+                                    <p class="font-medium text-sm text-gray-800 truncate">${d.description}</p>
+                                    <p class="text-xs text-gray-400">${d.date}</p>
+                                </div>
+                                <span class="font-semibold text-blue-700 ml-3">+${formatEuro(d.amount)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+            
+            if (state.savingsWithdrawals.length > 0) {
+                content += `
+                    <p class="text-xs font-semibold text-gray-500 uppercase mb-2 mt-4">Retiros</p>
+                    <div class="space-y-2">
+                        ${state.savingsWithdrawals.map(w => `
+                            <div class="flex justify-between items-center p-3 bg-red-50 rounded-lg">
+                                <div class="flex-1 min-w-0">
+                                    <p class="font-medium text-sm text-gray-800 truncate">${w.description}</p>
+                                    <p class="text-xs text-gray-400">${w.date}</p>
+                                </div>
+                                <span class="font-semibold text-red-600 ml-3">-${formatEuro(w.amount)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+            
+            document.getElementById('modalTitle').textContent = 'Ahorro Neto';
+            document.getElementById('modalContent').innerHTML = content;
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function showLoansDetail() {
+            const activeLoans = state.loans.filter(l => l.pendingAmount > 0);
+            const totalPending = getTotalLoans();
+            const monthlyPayments = getTotalMonthlyLoanPayments();
+            
+            let content = '';
+            if (activeLoans.length === 0) {
+                content = '<p class="text-gray-400 text-center py-8">No hay préstamos activos</p>';
+            } else {
+                content = `
+                    <div class="space-y-3 mb-4">
+                        <div class="p-3 bg-orange-50 rounded-lg flex justify-between items-center">
+                            <span class="text-sm text-orange-700">Deuda total</span>
+                            <span class="font-bold text-orange-800">${formatEuro(totalPending)}</span>
+                        </div>
+                        <div class="p-3 bg-gray-100 rounded-lg flex justify-between items-center">
+                            <span class="text-sm text-gray-700">Cuota mensual total</span>
+                            <span class="font-bold text-gray-800">${formatEuro(monthlyPayments)}</span>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        ${activeLoans.map(l => {
+                            const active = isLoanActive(l);
+                            return `
+                                <div class="p-3 ${active ? 'bg-orange-50' : 'bg-gray-50'} rounded-lg">
+                                    <div class="flex justify-between items-start mb-2">
+                                        <div>
+                                            <p class="font-medium text-sm text-gray-800">${l.name}</p>
+                                            <p class="text-xs text-gray-500">${l.remainingMonths} meses restantes</p>
+                                        </div>
+                                        ${!active ? `<span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">📅 ${l.startDate}</span>` : ''}
+                                    </div>
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="text-gray-500">Pendiente</span>
+                                        <span class="font-bold text-orange-700">${formatEuro(l.pendingAmount)}</span>
+                                    </div>
+                                    <div class="flex justify-between text-xs">
+                                        <span class="text-gray-500">Cuota mensual</span>
+                                        <span class="font-semibold text-gray-700">${formatEuro(l.monthlyPayment)}${!active ? ' (no activa)' : ''}</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-1.5 mt-2">
+                                        <div class="${active ? 'bg-orange-500' : 'bg-gray-400'} h-1.5 rounded-full" style="width: ${(l.paidAmount / l.totalAmount) * 100}%"></div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            }
+            
+            document.getElementById('modalTitle').textContent = 'Préstamos';
+            document.getElementById('modalContent').innerHTML = content;
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function closeDetailModal(event) {
+            if (!event || event.target.id === 'detailModal') {
+                document.getElementById('detailModal').classList.add('hidden');
+            }
+        }
+
+        // ========== FUNCIÓN RESET MENSUAL ==========
+        function resetMonth() {
+            if (!confirm('⚠️ ¿Estás seguro?\n\nSe borrarán:\n• Todos los gastos\n• Ingresos del mes\n• Donaciones\n\nSe mantendrán:\n• Ahorros (ingresos y retiros)\n• Préstamos\n• Deudores\n• Badges\n• Proyecciones')) {
+                return;
+            }
+
+            // Borrar gastos de Supabase
+            if (supabaseClient) {
+                state.expenses.forEach(exp => {
+                    deleteFromSupabase('expenses', exp.id);
+                });
+            }
+
+            // Limpiar solo lo necesario
+            state.expenses = [];
+            state.monthlyIncome = '';
+            state.creditCardIncome = '';
+
+            saveDataLocal();
+            render();
+            showNotification('🔄 Mes reiniciado correctamente');
+        }
+
+        // Exponer funciones globalmente para API externa
+        window.ExpenseTracker = {
+            initSupabase,
+            signUp,
+            signIn,
+            signOut,
+            getState: () => state,
+            loadDataFromSupabase,
+            saveData,
+            exportData
+        };
+
+        // Auto-inicializar con Supabase
+        async function autoInit() {
+            // Cargar datos locales primero (sin render aún)
+            const savedData = localStorage.getItem('expenseTrackerData');
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                state.expenses = data.expenses || [];
+                state.savingsWithdrawals = data.savingsWithdrawals || [];
+                state.savingsDeposits = data.savingsDeposits || [];
+                state.debtors = data.debtors || [];
+                state.loans = data.loans || [];
+                state.monthlyIncome = data.monthlyIncome || '';
+                state.creditCardIncome = data.creditCardIncome || '';
+                state.owedMoney = data.owedMoney || '';
+                state.projectionMonths = data.projectionMonths || '';
+                state.monthlySavingsPlan = data.monthlySavingsPlan || '';
+                state.darkMode = data.darkMode || false;
+                state.badges = data.badges || [];
+                state.lastMonthSavings = data.lastMonthSavings || 0;
+                syncQueue = data.syncQueue || [];
+            }
+            document.body.classList.toggle('dark-mode', state.darkMode);
+            
+            if (SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey) {
+                try {
+                    if (!window.supabase) {
+                        await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+                    }
+                    
+                    supabaseClient = window.supabase.createClient(
+                        SUPABASE_CONFIG.url, 
+                        SUPABASE_CONFIG.anonKey
+                    );
+                    SUPABASE_CONFIG.initialized = true;
+                    isOnline = true;
+                    
+                    // Usar ID público fijo para modo sin autenticación
+                    state.userId = 'public-user';
+                    currentUser = { id: 'public-user' };
+                    
+                    // Cargar datos desde Supabase
+                    await loadDataFromSupabasePublic();
+                    
+                    checkBadges();
+                    render();
+                    showNotification('✅ Conectado a Supabase');
+                } catch (error) {
+                    console.error('Error auto-init:', error);
+                    isOnline = false;
+                    checkBadges();
+                    render();
+                }
+            } else {
+                // Sin Supabase, solo render con datos locales
+                checkBadges();
+                render();
+            }
+        }
+
+        // Cargar datos sin autenticación
+        async function loadDataFromSupabasePublic() {
+            if (!supabaseClient) return;
+            
+            try {
+                const { data: expenses, error: expError } = await supabaseClient
+                    .from('expenses')
+                    .select('*')
+                    .order('date', { ascending: false });
+                
+                if (!expError && expenses) state.expenses = expenses;
+                
+                const { data: withdrawals, error: withError } = await supabaseClient
+                    .from('savings_withdrawals')
+                    .select('*')
+                    .order('date', { ascending: false });
+                
+                if (!withError && withdrawals) state.savingsWithdrawals = withdrawals;
+
+                const { data: deposits, error: depError } = await supabaseClient
+                    .from('savings_deposits')
+                    .select('*')
+                    .order('date', { ascending: false });
+                
+                if (!depError && deposits) state.savingsDeposits = deposits;
+                
+                const { data: debtors, error: debtError } = await supabaseClient
+                    .from('debtors')
+                    .select('*')
+                    .order('date', { ascending: false });
+                
+                if (!debtError && debtors) state.debtors = debtors;
+
+                const { data: loans, error: loansError } = await supabaseClient
+                    .from('loans')
+                    .select('*')
+                    .order('date', { ascending: false });
+                
+                if (!loansError && loans) {
+                    // Mapear de snake_case a camelCase
+                    state.loans = loans.map(l => ({
+                        id: l.id,
+                        name: l.name,
+                        totalAmount: l.total_amount,
+                        pendingAmount: l.pending_amount,
+                        paidAmount: l.paid_amount,
+                        totalMonths: l.total_months,
+                        remainingMonths: l.remaining_months,
+                        monthlyPayment: l.monthly_payment,
+                        startDate: l.start_date || l.date?.slice(0, 7),
+                        date: l.date
+                    }));
+                }
+                
+                const { data: config, error: configError } = await supabaseClient
+                    .from('user_config')
+                    .select('*')
+                    .limit(1)
+                    .single();
+                
+                if (!configError && config) {
+                    state.monthlyIncome = config.monthly_income || '';
+                    state.creditCardIncome = config.credit_card_income || '';
+                    state.projectionMonths = config.projection_months || '';
+                    state.monthlySavingsPlan = config.monthly_savings_plan || '';
+                    state.darkMode = config.dark_mode || false;
+                    state.badges = config.badges || [];
+                }
+                
+                state.lastSync = new Date().toISOString();
+                checkBadges();
+            } catch (error) {
+                console.error('Error cargando datos:', error);
+            }
+        }
+
+        // Inicializar
+        autoInit();
+    </script>
+
+</body>
+</html>
